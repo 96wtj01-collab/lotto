@@ -53,7 +53,52 @@
     li.appendChild(stats);
 
     if (extra) li.appendChild(extra);
+    if (Lotto.hasHistory()) attachHistory(li, stats, set);
     return li;
+  }
+
+  /** 역대 당첨번호 대입 결과: 요약 칩 + 펼침 상세 */
+  function attachHistory(li, stats, set) {
+    const bt = Lotto.backtestSet(set);
+    const won = Lotto.RANKS.filter((r) => bt.counts[r.rank] > 0);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'hist-chip' + (bt.counts[1] + bt.counts[2] + bt.counts[3] ? ' big' : '');
+    chip.textContent = won.length
+      ? '역대 ' + won.map((r) => `${r.label} ${bt.counts[r.rank]}회`).join(' · ')
+      : `역대 당첨 없음 (최대 ${bt.best.match}개 일치)`;
+    chip.title = `역대 ${bt.total}회 추첨에 이 번호를 대입한 결과 — 눌러서 자세히 보기`;
+    stats.appendChild(chip);
+
+    let detail = null;
+    chip.addEventListener('click', () => {
+      if (detail) {
+        detail.remove();
+        detail = null;
+        chip.classList.remove('open');
+        return;
+      }
+      chip.classList.add('open');
+      detail = document.createElement('div');
+      detail.className = 'hist-detail';
+      const mine = new Set(set);
+      const rows = bt.hits.slice(0, 30).map((h) => {
+        const nums = h.draw.slice(2, 8)
+          .map((n) => `<span class="ball sm ${mine.has(n) ? Lotto.ballColor(n) : 'miss'}">${n}</span>`)
+          .join('');
+        const bonus = `<span class="ball sm ${h.rank === 2 ? Lotto.ballColor(h.draw[8]) : 'miss'}">${h.draw[8]}</span>`;
+        return `<li><b class="rk r${h.rank}">${h.rank}등</b><span class="dno">${h.draw[0]}회</span><time>${h.draw[1]}</time>` +
+          `<div class="balls">${nums}<span class="plus">+</span>${bonus}</div></li>`;
+      });
+      detail.innerHTML =
+        `<p>역대 <b>${bt.total.toLocaleString()}회</b> 추첨에 이 번호를 대입했을 때 — ` +
+        Lotto.RANKS.map((r) => `${r.label} <b>${bt.counts[r.rank]}</b>`).join(' · ') + '</p>' +
+        (rows.length
+          ? `<p class="muted">4개 이상 일치한 회차 (색칠된 공이 일치한 번호)</p><ol>${rows.join('')}</ol>` +
+            (bt.hits.length > 30 ? `<p class="muted">외 ${bt.hits.length - 30}회</p>` : '')
+          : `<p class="muted">4개 이상 일치한 회차는 없습니다. 가장 많이 겹친 회차: ${bt.best.draw ? `${bt.best.draw[0]}회 ${bt.best.match}개` : '-'}</p>`);
+      li.appendChild(detail);
+    });
   }
 
   function toast(msg) {

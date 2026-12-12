@@ -87,6 +87,23 @@
         </div>
       </div>
 
+      <!-- 당첨 확률 -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>현재 조건의 당첨 확률</h2>
+          <div class="row tight">
+            <label for="ticketCount">구매 장수</label>
+            <div class="stepper">
+              <button type="button" id="ticketDown">−</button>
+              <input id="ticketCount" type="number" min="1" max="100" value="5" />
+              <button type="button" id="ticketUp">+</button>
+            </div>
+          </div>
+        </div>
+        <table class="ctable odds" id="oddsTable"></table>
+        <div class="odds-effect" id="oddsEffect"></div>
+      </div>
+
       <!-- 직접 검증 -->
       <div class="panel">
         <div class="panel-head">

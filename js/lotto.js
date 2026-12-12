@@ -171,6 +171,35 @@
     return { count: best, draw: idx >= 0 ? history.draws[idx] : null };
   }
 
+  /** 등수별 1장당 당첨 확률 (분자 / 8,145,060) */
+  const TOTAL_COMBOS = 8145060;
+  const RANKS = [
+    { rank: 1, label: '1등', rule: '6개 일치', ways: 1 },
+    { rank: 2, label: '2등', rule: '5개 + 보너스', ways: 6 },
+    { rank: 3, label: '3등', rule: '5개 일치', ways: 228 },
+    { rank: 4, label: '4등', rule: '4개 일치', ways: 11115 },
+    { rank: 5, label: '5등', rule: '3개 일치', ways: 182780 },
+  ];
+
+  /** 한 세트를 역대 모든 회차에 대입: 등수별 당첨 횟수와 4개 이상 일치한 회차 */
+  function backtestSet(set) {
+    const [lo, hi] = toMask(set);
+    const counts = [0, 0, 0, 0, 0, 0]; // index = 등수
+    const hits = [];
+    let best = { match: 0, draw: null };
+    for (let i = 0; i < history.lo.length; i++) {
+      const m = popcount(lo & history.lo[i]) + popcount(hi & history.hi[i]);
+      if (m > best.match) best = { match: m, draw: history.draws[i] };
+      if (m < 3) continue;
+      const d = history.draws[i];
+      const rank = m === 6 ? 1 : m === 5 ? (set.includes(d[8]) ? 2 : 3) : m === 4 ? 4 : 5;
+      counts[rank]++;
+      if (m >= 4) hits.push({ draw: d, match: m, rank });
+    }
+    hits.sort((a, b) => a.rank - b.rank || b.draw[0] - a.draw[0]);
+    return { counts, hits, best, total: history.draws.length };
+  }
+
   /** 번호별 출현 횟수 (최근 recent회, 0이면 전체). 보너스 제외 */
   function frequency(recent = 0) {
     const freq = new Array(MAX + 1).fill(0);
@@ -319,5 +348,6 @@
     generateSet, generateSets, analyze, acValue, ballColor,
     defaultFilterConfig, checkSet, filterCandidates, passRates,
     setHistory, hasHistory, getDraws, bestPastMatch, frequency, gaps,
+    TOTAL_COMBOS, RANKS, backtestSet,
   };
 })(window);

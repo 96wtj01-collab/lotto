@@ -340,3 +340,44 @@ main { max-width: 760px; margin: 0 auto; padding: 24px 20px 80px; }
 .ftext small, .fgroup small { overflow-wrap: anywhere; }
 .filter { grid-template-columns: 22px minmax(0, 1fr) auto 150px; }
 @media (max-width: 620px) { .filter { grid-template-columns: 22px minmax(0, 1fr) auto; } }
+
+/* ---------- 역대 대입 결과 (세트별) ---------- */
+.hist-chip {
+  border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+  border-radius: 12px; padding: 1px 9px; font-size: 11px; line-height: 18px;
+}
+.hist-chip:hover, .hist-chip.open { border-color: var(--text); color: var(--text); }
+.hist-chip.big { background: #fff4e6; border-color: #ffc078; color: #d9480f; font-weight: 700; }
+.hist-detail {
+  grid-column: 1 / -1; border-top: 1px dashed var(--line); padding-top: 10px; font-size: 13px;
+}
+.hist-detail p { margin: 0 0 6px; }
+.hist-detail ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+.hist-detail li { display: grid; grid-template-columns: 36px 56px 80px 1fr; align-items: center; gap: 6px; }
+.hist-detail .dno { font-weight: 700; }
+.hist-detail time { color: var(--muted); font-size: 12px; }
+.hist-detail .balls { gap: 3px; }
+.ball.miss { background: var(--bg); color: #b5bac4; box-shadow: none; text-shadow: none; border: 1px solid var(--line); }
+.rk { font-size: 11px; padding: 2px 6px; border-radius: 6px; background: var(--bg); text-align: center; }
+.rk.r1, .rk.r2, .rk.r3 { background: #d9480f; color: #fff; }
+.rk.r4 { background: #fff4e6; color: #d9480f; }
+
+/* ---------- 당첨 확률 패널 ---------- */
+.row.tight { margin: 0; gap: 8px; }
+.row.tight > label { min-width: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+.ctable.odds { margin-top: 10px; }
+.ctable.odds td:last-child { color: var(--text); font-weight: 600; }
+.ctable.odds td:nth-child(3) { font-variant-numeric: tabular-nums; }
+.ctable.odds tr.any td { background: var(--bg); font-weight: 700; }
+.odds-effect { margin-top: 14px; padding: 12px 14px; background: var(--bg); border-radius: 10px; font-size: 13px; line-height: 1.6; }
+.odds-effect p { margin: 0 0 6px; }
+.odds-effect p:last-child { margin: 8px 0 0; }
+.odds-effect ul { margin: 0; padding-left: 18px; }
+.neg { color: var(--danger); }
+
+@media (max-width: 620px) {
+  .hist-detail li { grid-template-columns: 34px 52px 1fr; }
+  .hist-detail li .balls { grid-column: 1 / -1; }
+  .ctable.odds th:nth-child(2), .ctable.odds td:nth-child(2) { display: none; }
+  .ctable { font-size: 13px; }
+}

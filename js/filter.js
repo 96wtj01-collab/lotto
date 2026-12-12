@@ -140,6 +140,59 @@
     $('#overallNote').textContent = win
       ? `현재 조건이면 무작위 조합의 ${pct(1 - rnd.all)}를 걸러내고, 역대 당첨번호는 ${pct(1 - win.all)}를 놓칩니다. 두 비율이 비슷하면 당첨 확률을 바꾸지 못하고 후보 수만 줄입니다.`
       : '';
+    state.lastRates = { rnd, win };
+    renderOdds();
+  }
+
+  /* ---------- 당첨 확률 ---------- */
+  const oneIn = (p) => (p >= 0.01 ? `${(p * 100).toFixed(1)}%` : `1 / ${Math.round(1 / p).toLocaleString()}`);
+
+  function renderOdds() {
+    if (!state.lastRates) return;
+    const { rnd, win } = state.lastRates;
+    const N = clampTickets();
+    const rows = Lotto.RANKS.map((r) => ({ ...r, p: r.ways / Lotto.TOTAL_COMBOS }));
+    const anyWays = Lotto.RANKS.reduce((a, r) => a + r.ways, 0);
+    rows.push({ label: '5등 이상', rule: '하나라도 당첨', p: anyWays / Lotto.TOTAL_COMBOS, any: true });
+
+    // N장(서로 다른 번호) 중 1장 이상 당첨 확률
+    const atLeast = (r) => (r.rank === 1 ? Math.min(1, N * r.p) : 1 - Math.pow(1 - r.p, N));
+    $('#oddsTable').innerHTML =
+      `<thead><tr><th>등수</th><th>조건</th><th>1장당</th><th>${N}장 중 1장 이상</th></tr></thead><tbody>` +
+      rows.map((r) =>
+        `<tr class="${r.any ? 'any' : ''}"><td><b>${r.label}</b></td><td>${r.rule}</td><td>${oneIn(r.p)}</td><td>${oneIn(atLeast(r))}</td></tr>`
+      ).join('') +
+      '</tbody>';
+
+    const box = $('#oddsEffect');
+    const p = rnd.all;
+    const pool = Math.round(p * Lotto.TOTAL_COMBOS);
+    let html =
+      `<p><b>필터 영향</b> — 현재 조건을 통과하는 조합은 약 <b>${pool.toLocaleString()}개</b> (전체의 ${pct(p)})입니다.</p>`;
+    if (win && p > 0) {
+      const n = Lotto.historyStats().length;
+      const q = win.all;
+      const ratio = q / p;
+      const se = Math.sqrt((q * (1 - q)) / n) / p;
+      const lo = Math.max(0, ratio - 1.96 * se), hi = ratio + 1.96 * se;
+      const same = lo <= 1 && hi >= 1;
+      html +=
+        `<ul>` +
+        `<li>역대 당첨번호 ${n.toLocaleString()}회 중 <b>${pct(q)}</b>가 이 조건 안에 들어왔습니다.</li>` +
+        `<li>1등 확률 배수: <b>×${ratio.toFixed(2)}</b> <span class="muted">(95% 범위 ×${lo.toFixed(2)} ~ ×${hi.toFixed(2)})</span> → ` +
+        (same ? '<b>통계적으로 변화 없음</b>' : ratio > 1 ? '역대 데이터상 약간 높게 나왔지만 우연일 가능성이 큽니다' : '<b class="neg">오히려 불리</b>한 조건입니다') + `</li>` +
+        `<li>매 회차 당첨번호가 조건 밖에 있어 <b>1등 기회가 아예 없는 회차</b>가 약 ${pct(1 - q)}입니다.</li>` +
+        `</ul>`;
+    }
+    html += `<p class="muted">추첨은 매번 무작위라 어떤 번호든 1장당 확률은 같습니다. 그래서 위 표의 확률은 필터와 관계없이 동일하며, 필터는 "어느 회차에 기회가 있는지"만 바꿉니다.</p>`;
+    box.innerHTML = html;
+  }
+
+  function clampTickets() {
+    const input = $('#ticketCount');
+    const v = Math.min(100, Math.max(1, parseInt(input.value, 10) || 1));
+    input.value = v;
+    return v;
   }
 
   function onConfigChange() {
@@ -185,6 +238,9 @@
         ? `역대 1등 번호와 최대 <b>${m.count}개</b> 일치 — <b>${m.draw[0]}회</b> (${m.draw[1]}) : ${m.draw.slice(2, 8).join(', ')}` +
           (m.count === 6 ? ' <span class="badge ng">과거 1등과 동일!</span>' : '')
         : '역대 1등 번호와 겹치는 번호가 없습니다.';
+      const bt = Lotto.backtestSet(set);
+      p.innerHTML += `<br>역대 ${bt.total.toLocaleString()}회에 대입하면 — ` +
+        Lotto.RANKS.map((r) => `${r.label} <b>${bt.counts[r.rank]}</b>회`).join(' · ');
       wrap.appendChild(p);
     }
     return wrap;
@@ -334,6 +390,9 @@
   $('#pickUp').addEventListener('click', () => { $('#pickCount').value = +$('#pickCount').value + 1; clampPick(); });
   $('#pickCount').addEventListener('change', clampPick);
   $('#narrowBtn').addEventListener('click', narrow);
+  $('#ticketDown').addEventListener('click', () => { $('#ticketCount').value = +$('#ticketCount').value - 1; renderOdds(); });
+  $('#ticketUp').addEventListener('click', () => { $('#ticketCount').value = +$('#ticketCount').value + 1; renderOdds(); });
+  $('#ticketCount').addEventListener('change', renderOdds);
   $('#copyNarrow').addEventListener('click', () => state.narrowed.length && App.copyText(App.fmt(state.narrowed)));
   $('#saveNarrow').addEventListener('click', () => {
     if (!state.narrowed.length) return;
