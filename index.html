@@ -78,12 +78,12 @@
           <h2>필터 조건</h2>
           <button type="button" class="link" id="resetFilters">기본값으로</button>
         </div>
-        <p class="hint">무작위 조합 2만 개 기준으로 각 조건을 통과하는 비율을 실시간으로 보여줍니다.</p>
+        <p class="hint">조건마다 <b>무작위 조합</b>(2만 개)과 <b>역대 1등 당첨번호</b>가 각각 몇 % 통과하는지 보여줍니다. 회색 조건은 꺼져 있는 것으로, 체크하면 적용됩니다.</p>
         <div class="filters" id="filterList"></div>
         <div class="overall">
-          <span>모든 조건 통과율</span>
-          <div class="bar"><i id="overallBar"></i></div>
-          <b id="overallRate">-</b>
+          <div class="oline"><span>무작위 조합 통과율</span><div class="bar"><i id="overallBar"></i></div><b id="overallRate">-</b></div>
+          <div class="oline win"><span>역대 당첨번호 통과율</span><div class="bar"><i id="overallWinBar"></i></div><b id="overallWinRate">-</b></div>
+          <p class="onote" id="overallNote"></p>
         </div>
       </div>
 

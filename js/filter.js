@@ -34,7 +34,17 @@
   function renderFilters() {
     const list = $('#filterList');
     list.innerHTML = '';
-    Lotto.FILTERS.forEach((f) => {
+    Lotto.FILTER_GROUPS.forEach((g) => {
+      const head = document.createElement('div');
+      head.className = 'fgroup';
+      head.innerHTML = `<b>${g.label}</b>${g.note ? `<small>${g.note}</small>` : ''}`;
+      list.appendChild(head);
+      Lotto.FILTERS.filter((f) => f.group === g.id).forEach((f) => renderFilterRow(list, f));
+    });
+  }
+
+  function renderFilterRow(list, f) {
+    {
       const c = state.config[f.key];
       const row = document.createElement('div');
       row.className = 'filter' + (c.on ? '' : ' off');
@@ -79,11 +89,13 @@
 
       const rate = document.createElement('div');
       rate.className = 'frate';
-      rate.innerHTML = '<div class="bar"><i></i></div><span></span>';
+      rate.innerHTML =
+        '<div class="rline" title="무작위 조합 중 통과 비율"><em>무작위</em><div class="bar"><i></i></div><span></span></div>' +
+        '<div class="rline win" title="역대 1등 당첨번호 중 통과 비율"><em>당첨</em><div class="bar"><i></i></div><span></span></div>';
 
       row.append(toggle, text, range, rate);
       list.appendChild(row);
-    });
+    }
   }
 
   function makeSelect(f, value) {
@@ -106,16 +118,28 @@
 
   function renderRates() {
     ensureSample();
-    const { per, all } = Lotto.passRates(state.sample, state.config);
+    const rnd = Lotto.passRates(state.sample, state.config);
+    const win = Lotto.hasHistory() ? Lotto.passRates(Lotto.historyStats(), state.config) : null;
+    const put = (el, r) => {
+      el.querySelector('i').style.width = r == null ? '0' : pct(r);
+      el.querySelector('span').textContent = r == null ? '-' : pct(r);
+    };
     document.querySelectorAll('#filterList .filter').forEach((row) => {
-      const r = per[row.dataset.key];
+      const key = row.dataset.key;
       const nodata = row.classList.contains('nodata');
-      row.querySelector('.frate i').style.width = nodata ? '0' : pct(r);
-      row.querySelector('.frate span').textContent = nodata ? '-' : pct(r);
+      const [r1, r2] = row.querySelectorAll('.rline');
+      put(r1, nodata ? null : rnd.per[key]);
+      put(r2, nodata || !win ? null : win.per[key]);
     });
-    $('#overallBar').style.width = pct(all);
-    $('#overallRate').textContent = pct(all);
-    $('#overallRate').title = `무작위 조합 ${SAMPLE_N.toLocaleString()}개 중 약 ${Math.round(all * SAMPLE_N).toLocaleString()}개 통과`;
+    $('#overallBar').style.width = pct(rnd.all);
+    $('#overallRate').textContent = pct(rnd.all);
+    $('#overallRate').title = `무작위 조합 ${SAMPLE_N.toLocaleString()}개 중 약 ${Math.round(rnd.all * SAMPLE_N).toLocaleString()}개 통과`;
+    $('#overallWinBar').style.width = win ? pct(win.all) : '0';
+    $('#overallWinRate').textContent = win ? pct(win.all) : '-';
+    $('#overallWinRate').title = win ? `역대 당첨번호 ${Lotto.historyStats().length}회 중 ${Math.round(win.all * Lotto.historyStats().length)}회 통과` : '';
+    $('#overallNote').textContent = win
+      ? `현재 조건이면 무작위 조합의 ${pct(1 - rnd.all)}를 걸러내고, 역대 당첨번호는 ${pct(1 - win.all)}를 놓칩니다. 두 비율이 비슷하면 당첨 확률을 바꾸지 못하고 후보 수만 줄입니다.`
+      : '';
   }
 
   function onConfigChange() {

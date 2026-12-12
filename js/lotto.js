@@ -62,14 +62,39 @@
     return result;
   }
 
-  /** 세트 통계 — 향후 검증/필터 조건의 기본 지표 */
-  function analyze(set) {
+  const PRIMES = new Set([2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43]);
+
+  /**
+   * 세트 통계 — 검증/필터 조건의 지표
+   * @param {number[]} set 오름차순 6개
+   * @param {Object} [ctx] makeContext() 결과. 생략 시 최신 회차 기준
+   */
+  function analyze(set, ctx = history.ctx) {
     const sum = set.reduce((a, b) => a + b, 0);
     const odd = set.filter((n) => n % 2 === 1).length;
     const high = set.filter((n) => n >= 23).length;
     let consecutive = 0;
     for (let i = 1; i < set.length; i++) if (set[i] - set[i - 1] === 1) consecutive++;
+    const flow = ctx
+      ? {
+          pastMatch: bestPastMatch(set, ctx.limit).count,
+          lastDraw: set.filter((n) => ctx.last.has(n)).length,
+          neighbor: set.filter((n) => !ctx.last.has(n) && (ctx.last.has(n - 1) || ctx.last.has(n + 1))).length,
+          recent5: set.filter((n) => ctx.recent5.has(n)).length,
+          cold10: set.filter((n) => !ctx.recent10.has(n)).length,
+        }
+      : { pastMatch: null, lastDraw: null, neighbor: null, recent5: null, cold10: null };
     return {
+      ...flow,
+      first: set[0],
+      last: set[set.length - 1],
+      span: set[set.length - 1] - set[0],
+      decades: new Set(set.map((n) => Math.min(4, Math.floor((n - 1) / 10)))).size,
+      prime: set.filter((n) => PRIMES.has(n)).length,
+      mul3: set.filter((n) => n % 3 === 0).length,
+      endSum: set.reduce((a, n) => a + (n % 10), 0),
+      over31: set.filter((n) => n >= 32).length,
+      slipLine: Math.max(maxCount(set.map((n) => Math.floor((n - 1) / 7))), maxCount(set.map((n) => (n - 1) % 7))),
       sum,
       odd,
       even: set.length - odd,
@@ -79,8 +104,6 @@
       ac: acValue(set),
       sameEnding: maxCount(set.map((n) => n % 10)),
       maxDecade: maxCount(set.map((n) => Math.min(4, Math.floor((n - 1) / 10)))),
-      pastMatch: hasHistory() ? bestPastMatch(set).count : null,
-      lastDraw: history.last ? set.filter((n) => history.last.slice(2, 8).includes(n)).length : null,
     };
   }
 
@@ -110,15 +133,38 @@
       history.hi[i] = hi;
     });
     history.last = n ? history.draws[n - 1] : null;
+    history.ctx = makeContext(n);
+    history.stats = null;
+  }
+
+  /**
+   * 회차 흐름 지표 계산용 컨텍스트: limit 회차 "이전"까지의 데이터만 사용
+   * (역대 당첨번호 검증 시 미래 데이터를 쓰지 않도록)
+   */
+  function makeContext(limit) {
+    if (limit < 1) return null;
+    const ds = history.draws;
+    const setOf = (from) => new Set(ds.slice(Math.max(0, from), limit).flatMap((d) => d.slice(2, 8)));
+    return { limit, last: setOf(limit - 1), recent5: setOf(limit - 5), recent10: setOf(limit - 10) };
+  }
+
+  /** 역대 당첨번호 각각의 지표 (각 회차 직전까지의 데이터 기준, 앞 10회 제외) — 캐시 */
+  function historyStats() {
+    if (!history.stats) {
+      history.stats = [];
+      for (let i = 10; i < history.draws.length; i++)
+        history.stats.push(analyze(history.draws[i].slice(2, 8), makeContext(i)));
+    }
+    return history.stats;
   }
   const hasHistory = () => history.draws.length > 0;
   const getDraws = () => history.draws;
 
   /** 역대 1등 번호와 가장 많이 겹치는 개수와 그 회차 */
-  function bestPastMatch(set) {
+  function bestPastMatch(set, limit = history.lo.length) {
     const [lo, hi] = toMask(set);
     let best = 0, idx = -1;
-    for (let i = 0; i < history.lo.length; i++) {
+    for (let i = 0; i < limit; i++) {
       const c = popcount(lo & history.lo[i]) + popcount(hi & history.hi[i]);
       if (c > best) { best = c; idx = i; if (c === 6) break; }
     }
@@ -156,16 +202,41 @@
    * 검증 필터 정의 — 모든 필터는 analyze() 결과의 한 지표에 대한 [min, max] 범위 조건
    * bounds: 지표가 가질 수 있는 전체 범위, def: 기본 권장 범위
    */
+  /** 필터 그룹 (화면 표시 순서) */
+  const FILTER_GROUPS = [
+    { id: 'basic', label: '기본 구성' },
+    { id: 'spread', label: '번호 분포' },
+    { id: 'flow', label: '회차 흐름', note: '직전 회차·최근 회차와의 관계' },
+    { id: 'popular', label: '인기 조합 피하기', note: '많은 사람이 고르는 조합은 당첨 시 당첨금을 나눠 갖게 됨' },
+  ];
+
+  // on: 기본 활성 여부. 기본 범위는 역대 당첨번호의 약 90~97%가 들어오도록 설정
   const FILTERS = [
-    { key: 'sum', label: '번호 합계', desc: '6개 번호의 합. 역대 당첨번호 대부분이 100~175 구간', bounds: [21, 255], def: [100, 175] },
-    { key: 'odd', label: '홀수 개수', desc: '홀:짝 비율. 6:0, 0:6 같은 극단 조합 제외', bounds: [0, 6], def: [2, 4] },
-    { key: 'high', label: '고번호 개수', desc: '23~45 번호 개수 (저:고 비율)', bounds: [0, 6], def: [2, 4] },
-    { key: 'consecutive', label: '연속번호 쌍', desc: '바로 이어지는 번호 쌍의 수 (예: 12-13)', bounds: [0, 5], def: [0, 1] },
-    { key: 'ac', label: 'AC값', desc: '번호 간격의 다양성. 낮을수록 규칙적인 패턴', bounds: [0, 10], def: [7, 10] },
-    { key: 'sameEnding', label: '동일 끝수 최대', desc: '끝자리가 같은 번호가 최대 몇 개인지 (예: 3·13·23)', bounds: [1, 6], def: [1, 2] },
-    { key: 'maxDecade', label: '번호대 쏠림', desc: '한 번호대(1~10, 11~20 …)에 몰린 최대 개수', bounds: [2, 6], def: [2, 3] },
-    { key: 'pastMatch', label: '역대 1등과 최대 일치', desc: '역대 1등 번호와 가장 많이 겹치는 개수. 5개 이상이면 과거 2·3등 조합과 사실상 동일', bounds: [0, 6], def: [0, 4], history: true },
-    { key: 'lastDraw', label: '직전 회차 번호 포함', desc: '가장 최근 회차 당첨번호와 겹치는 개수', bounds: [0, 6], def: [0, 2], history: true },
+    // 기본 구성
+    { group: 'basic', key: 'sum', label: '번호 합계', desc: '6개 번호의 합', bounds: [21, 255], def: [100, 175] },
+    { group: 'basic', key: 'odd', label: '홀수 개수', desc: '홀:짝 비율. 전부 홀수(6:0)·전부 짝수(0:6)는 역대 약 3%', bounds: [0, 6], def: [1, 5] },
+    { group: 'basic', key: 'high', label: '고번호 개수', desc: '23~45 번호 개수 (저:고 비율)', bounds: [0, 6], def: [1, 5] },
+    { group: 'basic', key: 'consecutive', label: '연속번호 쌍', desc: '바로 이어지는 번호 쌍의 수 (예: 12-13)', bounds: [0, 5], def: [0, 2] },
+    { group: 'basic', key: 'ac', label: 'AC값', desc: '번호 간격의 다양성. 낮을수록 규칙적인 패턴', bounds: [0, 10], def: [7, 10] },
+    { group: 'basic', key: 'sameEnding', label: '동일 끝수 최대', desc: '끝자리가 같은 번호가 최대 몇 개인지 (예: 3·13·23)', bounds: [1, 6], def: [1, 3] },
+    // 번호 분포
+    { group: 'spread', key: 'first', label: '첫 번호', desc: '가장 작은 번호', bounds: [1, 40], def: [1, 17] },
+    { group: 'spread', key: 'last', label: '마지막 번호', desc: '가장 큰 번호', bounds: [6, 45], def: [28, 45] },
+    { group: 'spread', key: 'span', label: '번호 폭', desc: '마지막 번호 − 첫 번호', bounds: [5, 44], def: [20, 44] },
+    { group: 'spread', key: 'decades', label: '사용 번호대 수', desc: '1~10·11~20·21~30·31~40·41~45 중 몇 구간을 쓰는지', bounds: [1, 5], def: [3, 5] },
+    { group: 'spread', key: 'maxDecade', label: '번호대 쏠림', desc: '한 번호대에 몰린 최대 개수', bounds: [2, 6], def: [2, 3] },
+    { group: 'spread', key: 'prime', label: '소수 개수', desc: '2·3·5·7·11·13·17·19·23·29·31·37·41·43', bounds: [0, 6], def: [0, 4], on: false },
+    { group: 'spread', key: 'mul3', label: '3의 배수 개수', desc: '3·6·9 … 45', bounds: [0, 6], def: [0, 4], on: false },
+    { group: 'spread', key: 'endSum', label: '끝수 합', desc: '각 번호 끝자리의 합', bounds: [0, 54], def: [15, 37], on: false },
+    // 회차 흐름
+    { group: 'flow', key: 'lastDraw', label: '이월수', desc: '직전 회차 당첨번호가 다시 나온 개수. 1개 이상인 회차는 역대 약 61%', bounds: [0, 6], def: [0, 2], history: true },
+    { group: 'flow', key: 'neighbor', label: '이웃수', desc: '직전 회차 번호의 ±1 번호 개수 (예: 직전 15 → 14·16)', bounds: [0, 6], def: [0, 3], history: true, on: false },
+    { group: 'flow', key: 'recent5', label: '최근 5회 출현 번호', desc: '최근 5회 안에 나온 번호의 개수', bounds: [0, 6], def: [1, 5], history: true, on: false },
+    { group: 'flow', key: 'cold10', label: '최근 10회 미출현 번호', desc: '최근 10회 동안 안 나온 번호의 개수', bounds: [0, 6], def: [0, 3], history: true, on: false },
+    { group: 'flow', key: 'pastMatch', label: '역대 1등과 최대 일치', desc: '역대 1등 번호와 가장 많이 겹치는 개수. 5개 이상이면 과거 2·3등 조합과 사실상 동일', bounds: [0, 6], def: [0, 4], history: true },
+    // 인기 조합 피하기
+    { group: 'popular', key: 'over31', label: '32 이상 번호', desc: '전부 1~31이면 생일·기념일 조합 — 가장 많이 고르는 유형', bounds: [0, 6], def: [1, 6] },
+    { group: 'popular', key: 'slipLine', label: '용지 한 줄 몰림', desc: '구매 용지(7×7)의 같은 가로·세로줄에 몰린 최대 개수. 일렬로 칠하는 조합 방지', bounds: [1, 6], def: [1, 3] },
   ];
 
   /** 현재 적용 가능한 필터인지 (역대 데이터가 필요한 필터는 데이터 로드 시에만) */
@@ -173,7 +244,7 @@
 
   function defaultFilterConfig() {
     const cfg = {};
-    FILTERS.forEach((f) => (cfg[f.key] = { on: true, min: f.def[0], max: f.def[1] }));
+    FILTERS.forEach((f) => (cfg[f.key] = { on: f.on !== false, min: f.def[0], max: f.def[1] }));
     return cfg;
   }
 
@@ -244,7 +315,7 @@
   }
 
   global.Lotto = {
-    MIN, MAX, PICK, FILTERS,
+    MIN, MAX, PICK, FILTERS, FILTER_GROUPS, historyStats,
     generateSet, generateSets, analyze, acValue, ballColor,
     defaultFilterConfig, checkSet, filterCandidates, passRates,
     setHistory, hasHistory, getDraws, bestPastMatch, frequency, gaps,
