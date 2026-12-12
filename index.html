@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-title" content="로또 도우미" />
+  <meta name="robots" content="noindex" />
+  <title>로또 6/45 번호 생성기</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>로또 6/45 <span>번호 생성기</span></h1>
+    <nav class="tabs">
+      <button class="tab active" data-view="generate">자동 생성</button>
+      <button class="tab" data-view="saved">저장<span class="lg">한 번호</span> <b id="savedCount">0</b></button>
+      <button class="tab" data-view="filter"><span class="lg">번호 </span>검증·필터</button>
+      <button class="tab" data-view="history"><span class="lg">역대 </span>당첨번호</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 자동 생성 -->
+    <section id="view-generate" class="view active">
+      <div class="panel controls">
+        <div class="row">
+          <label>생성 개수</label>
+          <div class="stepper">
+            <button type="button" id="countDown">−</button>
+            <input id="count" type="number" min="1" max="10" value="5" />
+            <button type="button" id="countUp">+</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <label>번호 지정 모드</label>
+          <div class="seg" id="pickMode">
+            <button type="button" data-mode="include" class="active">고정수 <small id="incCount">0/5</small></button>
+            <button type="button" data-mode="exclude">제외수 <small id="excCount">0</small></button>
+          </div>
+          <button type="button" class="link" id="clearPick">초기화</button>
+        </div>
+        <div class="grid" id="numGrid"></div>
+        <p class="hint">공을 눌러 고정수(반드시 포함) 또는 제외수(절대 미포함)를 지정하세요.</p>
+
+        <button type="button" class="primary" id="generateBtn">번호 생성하기</button>
+      </div>
+
+      <div class="results-head">
+        <h2>생성 결과</h2>
+        <div class="actions">
+          <button type="button" id="copyAll" disabled>전체 복사</button>
+          <button type="button" id="saveAll" disabled>전체 저장</button>
+        </div>
+      </div>
+      <ol class="results" id="results">
+        <li class="empty">아직 생성된 번호가 없습니다.</li>
+      </ol>
+    </section>
+
+    <!-- 저장한 번호 -->
+    <section id="view-saved" class="view">
+      <div class="results-head">
+        <h2>저장한 번호</h2>
+        <div class="actions">
+          <button type="button" id="copySaved">전체 복사</button>
+          <button type="button" id="clearSaved" class="danger">전체 삭제</button>
+        </div>
+      </div>
+      <ol class="results" id="savedList"></ol>
+    </section>
+
+    <!-- 번호 검증 · 필터 -->
+    <section id="view-filter" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>필터 조건</h2>
+          <button type="button" class="link" id="resetFilters">기본값으로</button>
+        </div>
+        <p class="hint">무작위 조합 2만 개 기준으로 각 조건을 통과하는 비율을 실시간으로 보여줍니다.</p>
+        <div class="filters" id="filterList"></div>
+        <div class="overall">
+          <span>모든 조건 통과율</span>
+          <div class="bar"><i id="overallBar"></i></div>
+          <b id="overallRate">-</b>
+        </div>
+      </div>
+
+      <!-- 직접 검증 -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>번호 직접 검증</h2>
+          <button type="button" class="link" id="clearCheck">초기화</button>
+        </div>
+        <input type="text" id="checkInput" class="text-input" placeholder="예: 5 14 22 28 37 41  (또는 아래 번호판에서 6개 선택)" />
+        <div class="grid" id="checkGrid"></div>
+        <div id="checkResult" class="check-result"></div>
+      </div>
+
+      <!-- 대량 추리기 -->
+      <div class="panel">
+        <div class="panel-head"><h2>조건으로 번호 추리기</h2></div>
+        <div class="row">
+          <label>후보 조합 수</label>
+          <div class="seg" id="sampleSize">
+            <button type="button" data-n="1000">1천</button>
+            <button type="button" data-n="10000" class="active">1만</button>
+            <button type="button" data-n="50000">5만</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>뽑을 세트 수</label>
+          <div class="stepper">
+            <button type="button" id="pickDown">−</button>
+            <input id="pickCount" type="number" min="1" max="10" value="5" />
+            <button type="button" id="pickUp">+</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="usePicks" /> 자동 생성 탭의 고정수 · 제외수도 적용</label>
+        <button type="button" class="primary" id="narrowBtn">조건에 맞는 번호 추리기</button>
+        <p class="summary" id="narrowSummary"></p>
+      </div>
+      <div class="results-head" id="narrowHead" hidden>
+        <h2>추린 결과</h2>
+        <div class="actions">
+          <button type="button" id="copyNarrow">전체 복사</button>
+          <button type="button" id="saveNarrow">전체 저장</button>
+        </div>
+      </div>
+      <ol class="results" id="narrowResults"></ol>
+
+      <!-- 저장 번호 검증 -->
+      <div class="results-head">
+        <h2>저장한 번호 검증</h2>
+        <span class="muted" id="savedCheckSummary"></span>
+      </div>
+      <ol class="results" id="savedCheck"></ol>
+    </section>
+
+    <!-- 역대 당첨번호 -->
+    <section id="view-history" class="view">
+      <div class="panel status-panel">
+        <div id="historyStatus"></div>
+        <button type="button" class="ghost" id="updateDraws">최신 회차 업데이트</button>
+      </div>
+
+      <div class="panel" id="latestDraw"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>번호별 출현 빈도</h2>
+          <div class="seg" id="freqPeriod">
+            <button type="button" data-n="0" class="active">전체</button>
+            <button type="button" data-n="100">최근 100회</button>
+            <button type="button" data-n="50">50회</button>
+            <button type="button" data-n="20">20회</button>
+          </div>
+        </div>
+        <p class="hint" id="freqCaption"></p>
+        <div class="freq-chart" id="freqChart"></div>
+        <div class="freq-summary" id="freqSummary"></div>
+      </div>
+
+      <div class="results-head">
+        <h2>회차별 당첨번호</h2>
+        <span class="muted" id="drawCount"></span>
+      </div>
+      <input type="search" id="drawSearch" class="text-input" placeholder="회차(예: 1150) 또는 포함 번호(예: 7 13) 검색" />
+      <ol class="results" id="drawList"></ol>
+      <button type="button" class="ghost wide" id="moreDraws" hidden>더 보기</button>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/lotto.js"></script>
+  <script src="data/draws.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/filter.js"></script>
+  <script src="js/history.js"></script>
+</body>
+</html>

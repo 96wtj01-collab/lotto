@@ -1,0 +1,14 @@
+{
+  "name": "lotto-helper",
+  "version": "0.2.0",
+  "private": true,
+  "description": "로또 6/45 번호 생성 · 검증 · 필터 도우미",
+  "scripts": {
+    "start": "node server.js",
+    "update": "node scripts/draws.js",
+    "build": "node scripts/build.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
